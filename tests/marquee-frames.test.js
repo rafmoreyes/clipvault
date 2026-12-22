@@ -56,13 +56,16 @@ async function run() {
     { id:'2026-11-13/b.png', w:100, h:100 },
     { id:'2026-11-13/c.png', w:100, h:100 }
   ];
-  const copied = [], persisted = [];
+  const copied = [], persisted = [], jpgExports = [];
   const vault = {
     load: async () => ({ items:data, layout:{}, frames:[], paused:false }),
     saveLayout: async () => {}, saveFrames: async value => {
       persisted.push(JSON.parse(JSON.stringify(value))); return true;
     },
     copyImage: async id => { copied.push(id); },
+    saveJpgSnapshot: async id => {
+      jpgExports.push(id); return { filename: 'a.jpg', directoryOpened: true };
+    },
     onNew() {}, onPause() {}, delDay: async () => ({ deleted:[], failed:[] }),
     deleteMany: async () => ({ deleted:[], failed:[] }),
     exportMany: async () => ({ exported:0, failed:[], cancelled:true })
@@ -105,6 +108,14 @@ async function run() {
   assert.equal(first.classList.contains('sel'), true);
   img.onpointerup();
   assert.deepEqual(copied, []);
+  // J exporta JPG sem diálogo e sem alterar o clipboard.
+  keydown({ key:'j', ctrlKey:false, altKey:false, shiftKey:false, metaKey:false,
+    target:root, preventDefault(){}, repeat:false });
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  assert.deepEqual(jpgExports, ['2026-11-13/a.png']);
+  assert.deepEqual(copied, [], 'Exportar JPG não pode sobrescrever o clipboard');
+  assert.equal(elements['copy-feedback'].textContent, '✓ JPG salvo: a.jpg');
+
   // Ctrl+C ainda copia explicitamente a imagem selecionada.
   keydown({ key:'c', ctrlKey:true, altKey:false, shiftKey:false, target:root,
     preventDefault(){}, repeat:false });
@@ -147,6 +158,11 @@ async function run() {
   assert.equal(first.classList.contains('sel'), true);
   assert.equal(second.classList.contains('sel'), true);
   assert.equal(copied.length, 1, 'Selecionar área não deve copiar imagem');
+  // J com várias imagens selecionadas não escolhe silenciosamente uma delas.
+  keydown({ key:'j', ctrlKey:false, altKey:false, shiftKey:false, metaKey:false,
+    target:root, preventDefault(){}, repeat:false });
+  assert.equal(jpgExports.length, 1, 'J requer uma imagem selecionada');
+  assert.ok(elements['copy-feedback'].textContent.includes('única imagem'));
 
   // Clicar novamente numa imagem selecionada preserva a seleção inteira.
   img.onpointerdown(onImage(img));
@@ -192,6 +208,6 @@ async function run() {
   assert.equal(copied.length, 1);
   assert.equal(elements['marquee-box'].hidden, true);
 
-  console.log('ClipVault: LMB seleciona, arrasta imagem/grupo, seleciona área; RMB Pan e F frame OK.');
+  console.log('ClipVault: LMB seleção e grupo, RMB Pan, F frame, J JPG sem diálogo e clipboard preservado OK.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

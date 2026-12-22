@@ -29,6 +29,7 @@ let sel = null, saveTimer, visibleFrame = 0, ready = false, positionChanged = fa
 const selected = new Set();
 let anchorId = null, multiMode = false, batchBusy = false, deleteArmed = false, deleteTimer;
 let copySeq = 0, feedbackTimer;
+let jpgSnapshotBusy = false;
 let daysOpen = false, activeDay = null;
 let storageOpen = false, storageBusy = false, storageSnapshotCache = null;
 let storageConfirm = '', storageConfirmTimer = null, storageRefreshTimer = null;
@@ -410,6 +411,31 @@ function showBatchFeedback(message, isError = false) {
     if (number === copySeq) feedback.textContent = '';
   }, 5500);
 }
+// J é uma exportação única: sem janela de salvar e sem mudar o clipboard.
+async function saveSelectedJpg() {
+  if (jpgSnapshotBusy) return;
+  if (selected.size !== 1 || !sel) {
+    showBatchFeedback('Selecione uma única imagem para salvar em JPG', true);
+    return;
+  }
+  jpgSnapshotBusy = true;
+  const id = sel;
+  showBatchFeedback('Salvando JPG...');
+  try {
+    const result = await vault.saveJpgSnapshot(id);
+    if (result?.directoryOpened) {
+      showBatchFeedback('✓ JPG salvo: ' + result.filename);
+    } else {
+      showBatchFeedback('JPG salvo, mas não foi possível abrir a pasta', true);
+    }
+  } catch (err) {
+    console.error('[ClipVault] Falha ao criar JPG:', err);
+    showBatchFeedback('Não foi possível salvar o JPG', true);
+  } finally {
+    jpgSnapshotBusy = false;
+  }
+}
+
 function validLayout(position) {
   return position && Number.isFinite(position.x) && Number.isFinite(position.y) &&
     Number.isFinite(position.w) && position.w > 0 && position.x >= 0 && position.y >= 0;
@@ -1000,6 +1026,11 @@ addEventListener('keydown', e => {
       e.target?.closest?.('#storage-panel') ||
       e.target?.closest?.('#selection-toolbar') ||
       e.target?.matches?.('input, textarea, [contenteditable="true"]')) return;
+  if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !e.repeat && key === 'j') {
+    e.preventDefault();
+    void saveSelectedJpg();
+    return;
+  }
   if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && !e.repeat && key === 'f' && selected.size) {
     e.preventDefault();
     createNamedFrame();

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, dialog, clipboard, ClipboardItem, nativeImage, protocol, net, ipcMain, session, globalShortcut } = require('electron');
+const { app, BrowserWindow, Tray, Menu, dialog, shell, clipboard, ClipboardItem, nativeImage, protocol, net, ipcMain, session, globalShortcut } = require('electron');
 const path = require('path'), fs = require('fs'), os = require('os'), crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const { readClipboardImage } = require('./clipboard-image');
@@ -8,10 +8,12 @@ const { getThumbnailPath, removeThumbnail } = require('./thumbnail-cache');
 const { validatedIds, exportImages } = require('./batch-files');
 const { storageSnapshot, trashImages, trashDays, restoreTrash, emptyTrash } = require('./storage-manager');
 const { readFrames, saveFrames } = require('./frame-store');
+const { saveJpgSnapshot } = require('./jpg-snapshot');
 
 // Dados ficam FORA da pasta do projeto (nunca vao pro GitHub)
 const DATA = path.join(os.homedir(), 'ClipVaultData');
 const LAYOUT = path.join(DATA, 'layout.json');
+const SNAPSHOTS = path.join(os.homedir(), 'clipvault', 'snapshots');
 const DAY = /^\d{4}-\d{2}-\d{2}$/, FILE = /^\d{4}-\d{2}-\d{2}\/[\w-]+\.png$/;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vault', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -153,6 +155,21 @@ ipcMain.handle('copyImage', (e, id) => {
   copyQueue = job.catch(() => {});
   return job.finally(() => { copyPending--; });
 });
+// J: cria JPG no projeto local e abre a pasta sem diálogo. O PNG continua intacto.
+ipcMain.handle('saveJpgSnapshot', async (e, id) => {
+  if (!fromUI(e) || typeof id !== 'string' || !FILE.test(id)) {
+    throw new Error('Imagem inválida');
+  }
+  const result = await saveJpgSnapshot({
+    id, dataDirectory: DATA, snapshotsDirectory: SNAPSHOTS, nativeImage
+  });
+  let openError = '';
+  try { openError = await shell.openPath(SNAPSHOTS); }
+  catch (error) { openError = error?.message || 'Falha ao abrir pasta'; }
+  if (openError) console.warn('[ClipVault] JPG salvo, mas não foi possível abrir o Explorer:', openError);
+  return { filename: result.filename, directoryOpened: !openError };
+});
+
 ipcMain.handle('saveFrames', (e, frames) => {
   if (!fromUI(e)) throw new Error('Origem não autorizada');
   return saveFrames(DATA, frames);

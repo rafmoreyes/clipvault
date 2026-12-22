@@ -9,7 +9,7 @@ const pkg = JSON.parse(read('package.json'));
 assert.equal(pkg.main, 'main.js');
 assert.equal(pkg.scripts.start, 'electron .');
 assert.ok(/^\d+\.\d+\.\d+$/.test(pkg.devDependencies.electron));
-for (const p of ['main.js', 'preload.js', 'renderer/app.js', 'clipboard-image.js', 'clipboard-out.js', 'capture-name.js', 'thumbnail-cache.js', 'batch-files.js', 'storage-manager.js', 'frame-store.js', 'renderer/visibility.js', 'renderer/date-nav.js', 'renderer/multi-select.js', 'scripts/generate-icon.js']) { new vm.Script(read(p), { filename: p }); console.log('JS OK:', p); }
+for (const p of ['main.js', 'preload.js', 'renderer/app.js', 'clipboard-image.js', 'clipboard-out.js', 'capture-name.js', 'thumbnail-cache.js', 'batch-files.js', 'storage-manager.js', 'frame-store.js', 'jpg-snapshot.js', 'renderer/visibility.js', 'renderer/date-nav.js', 'renderer/multi-select.js', 'scripts/generate-icon.js']) { new vm.Script(read(p), { filename: p }); console.log('JS OK:', p); }
 const main = read('main.js');
 const renderer = read('renderer/app.js');
 const preload = read('preload.js');
@@ -97,6 +97,16 @@ assert.match(main, /nodeIntegration:\s*false/);
 assert.match(main, /sandbox:\s*true/);
 assert.match(main, /readClipboardImage\(clipboard, nativeImage\)/);
 assert.match(main, /ipcMain\.handle\('copyImage'/);
+assert.match(main, /ipcMain\.handle\('saveJpgSnapshot'/);
+assert.match(main, /shell\.openPath\(SNAPSHOTS\)/);
+assert.match(main, /path\.join\(os\.homedir\(\), 'clipvault', 'snapshots'\)/);
+assert.match(preload, /saveJpgSnapshot: id => ipcRenderer\.invoke\('saveJpgSnapshot', id\)/);
+assert.match(renderer, /async function saveSelectedJpg\(\)/);
+assert.match(renderer, /key === 'j'/);
+assert.ok(pkg.build.files.includes('jpg-snapshot.js'));
+assert.ok(pkg.scripts.test.includes('jpg-snapshot.test.js'));
+assert.match(ignore, /snapshots\//);
+assert.match(html, /J: salvar JPG e abrir pasta/);
 assert.match(main, /copyPending > 0/);
 assert.match(main, /lastHash = hashOf\(clipboardImage \? clipboardImage\.png : png\)/);
 assert.match(preload, /copyImage: id => ipcRenderer\.invoke\('copyImage', id\)/);

@@ -1,4 +1,4 @@
-# ClipVault — Build 0.7.2 (seleção automática sem modos)
+# ClipVault — Build 0.7.3 (J: JPG instantâneo + abrir snapshots)
 
 Vault de imagens para **Windows 11**, inteiramente local. Captura imagens copiadas para o clipboard e organiza automaticamente em um canvas infinito com um frame por dia.
 
@@ -48,6 +48,7 @@ Para executar o projeto em modo de desenvolvimento, use **npm.cmd start**. Para 
 | Selecionar múltiplas imagens | Clique e arraste com o botão esquerdo sobre o fundo do canvas |
 | Desfazer seleção | Clique esquerdo no fundo sem arrastar ou pressione Esc |
 | Criar frame nomeado | Selecione imagens e pressione `F`; digite nome e pressione Enter |
+| Salvar JPG instantâneo | Selecione uma imagem e pressione **J**. Salva em `snapshots` e abre a pasta automaticamente |
 | Mover canvas | Botão direito + arrastar, sempre |
 | Retornar ao topo | Home |
 | Enviar imagem à lixeira | Selecione a imagem e pressione Delete |
@@ -203,3 +204,20 @@ Esta versão substitui a interação Pan/Select da 0.7.0 e da 0.7.1. Os controle
 - Os testes cobrem clique simples, deseleção, seleção por retângulo, preservação do grupo ao clicar, movimento conjunto, RMB Pan e criação/edição de frames, além das regressões anteriores.
 
 Não há mudanças na leitura do clipboard, captura automática, lixeira, pastas ou cache. Validar no Windows antes de aprovar como nova baseline.
+
+## Build 0.7.3 — JPG instantâneo com J
+
+- Selecione **uma única imagem** no canvas e pressione **J**. O aplicativo converte o PNG original em JPG (qualidade 92) sem perguntar o nome, pasta ou confirmação.
+- O JPG é salvo automaticamente em **`C:\Users\raf\clipvault\snapshots\`** (derivado de `%USERPROFILE%\clipvault\snapshots\` no Windows). O diretório é criado na primeira utilização.
+- **Depois de salvar**, o ClipVault abre a pasta `snapshots` no Explorer do Windows por meio da API `shell.openPath` do Electron.
+- O nome original da captura é preservado com extensão `.jpg`. Se já houver um JPG com o mesmo nome, um novo arquivo recebe `__02`, `__03` e assim por diante. Arquivos anteriores nunca são sobrescritos.
+- O PNG original em `ClipVaultData` permanece intacto, e **J não toca no clipboard**. Para copiar uma imagem, continue usando `Ctrl+C`.
+- Ao pressionar J sem nenhuma imagem ou com várias imagens selecionadas, aparece uma mensagem discreta pedindo seleção única, sem abrir janela.
+- `snapshots/` é ignorado pelo Git e não entra no executável, no repositório nem na lixeira do aplicativo.
+- O teste `tests/jpg-snapshot.test.js` verifica criação, nomes repetidos, integridade do PNG e validação de caminhos. O teste de interface verifica J, feedback e clipboard.
+
+### Atualização local
+
+Feche o ClipVault usando **Sair** na bandeja. No PowerShell: `git pull`, `npm.cmd test`, `npm.cmd run build:win`. O executável novo fica em `dist\ClipVault.exe`.
+
+**Nota:** JPG não preserva transparência como PNG. A renderização final de áreas transparentes depende da conversão do Electron. A experiência real do Explorer e da imagem JPG ainda precisa ser validada no Windows.
